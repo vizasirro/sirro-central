@@ -63,14 +63,17 @@ Deno.serve(async (req: Request) => {
     const subject = String(job.asunto ?? "Alerta Materna")
       .replace(/[\r\n]+/g, " ")
       .slice(0, 160);
+    const isTest = subject.includes("[PRUEBA]");
     const code = job.codigo_referencia
       ? `<p><strong>Codigo de referencia:</strong> ${escapeHtml(job.codigo_referencia)}</p>`
       : "";
     const html = `<div style="font-family:Arial,sans-serif;color:#17312b">
       <h2>${escapeHtml(subject)}</h2>
       ${code}
-      <p>Existe una alerta administrativa materna pendiente dentro de su alcance autorizado.</p>
-      <p><a href="${appUrl}" style="background:#8b1e3f;color:white;padding:10px 16px;border-radius:8px;text-decoration:none">Abrir SIRRO</a></p>
+      <p>${isTest
+        ? "SIMULACION CONTROLADA: este mensaje comprueba la entrega del correo de Alerta Materna. No corresponde a un caso real y no requiere ninguna accion."
+        : "Existe una alerta administrativa materna pendiente dentro de su alcance autorizado."}</p>
+      ${isTest ? "" : `<p><a href="${appUrl}" style="background:#8b1e3f;color:white;padding:10px 16px;border-radius:8px;text-decoration:none">Abrir SIRRO</a></p>`}
       <p style="color:#607a74;font-size:12px">Por seguridad, este correo no contiene nombres, identidad, diagnostico ni informacion clinica.</p>
       <p style="color:#607a74;font-size:12px"><strong>Mensaje automatico de Alerta Materna Olancho. No responda este correo.</strong></p>
     </div>`;
