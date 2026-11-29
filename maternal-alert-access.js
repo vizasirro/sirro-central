@@ -30,22 +30,71 @@
     window.setTimeout(() => byId('loginUser')?.focus(), 0);
   }
 
-  function continueAccess() {
+  let submitting = false;
+
+  async function continueAccess() {
     const code = String(codeInput()?.value || '').replace(/\D/g, '').slice(0, 4);
+    const button = byId('maternalAlertContinueBtn');
     if (codeInput()) codeInput().value = code;
     if (code.length !== 4) {
       showMessage('Ingrese los cuatro dígitos de autorización.', 'error');
       codeInput()?.focus();
       return;
     }
+    if (submitting) return;
 
-    // Regla de Oro: no validar una autorización sensible en el navegador.
-    // La siguiente etapa conectará este formulario con la validación segura del servidor.
-    showMessage('El acceso seguro de Alerta Materna se habilitará en la siguiente etapa.', 'notice');
+    const confirmed = window.confirm(
+      '¿Confirma que desea ACTIVAR una Alerta Materna real? Se notificará inmediatamente por correo a los destinatarios autorizados.'
+    );
+    if (!confirmed) return;
+
+    submitting = true;
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Activando…';
+    }
+    showMessage('Validando autorización y activando la alerta…');
+
+    try {
+      const { data, error } = await sb.functions.invoke('sirro-activate-maternal-alert', {
+        body: { code }
+      });
+
+      if (error || !data?.ok) {
+        let detail = data?.message || '';
+        if (!detail && error?.context) {
+          try {
+            const body = await error.context.json();
+            detail = body?.message || '';
+          } catch {}
+        }
+        throw new Error(detail || 'No se pudo activar la alerta. Verifique el código e intente nuevamente.');
+      }
+
+      if (codeInput()) codeInput().value = '';
+      showMessage(
+        `Alerta activada correctamente. Referencia: ${data.reference}. Se enviará el aviso a ${data.recipients || 3} destinatarios.`,
+        'ok'
+      );
+    } catch (error) {
+      showMessage(
+        error instanceof Error ? error.message : 'No se pudo activar la alerta. Intente nuevamente.',
+        'error'
+      );
+      codeInput()?.focus();
+    } finally {
+      submitting = false;
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Activar alerta materna';
+      }
+    }
   }
 
   function install() {
     byId('openMaternalAlertBtn')?.addEventListener('click', openAccess);
+    const activateButton = byId('maternalAlertContinueBtn');
+    if (activateButton) activateButton.textContent = 'Activar alerta materna';
     byId('backFromMaternalAlertBtn')?.addEventListener('click', backToLogin);
     byId('maternalAlertContinueBtn')?.addEventListener('click', continueAccess);
     codeInput()?.addEventListener('input', event => {
