@@ -85,7 +85,7 @@ begin
     join public.perfiles p on p.id = a.usuario_id
    where a.activa = true
      and p.estado = 'ACTIVO'
-     and crypt(p_codigo, a.codigo_hash) = a.codigo_hash
+     and extensions.crypt(p_codigo, a.codigo_hash) = a.codigo_hash
    limit 1
    for update of a;
 
@@ -108,7 +108,7 @@ begin
 
   v_referencia := 'AMO-' ||
     to_char(clock_timestamp() at time zone 'America/Tegucigalpa', 'YYYYMMDD-HH24MISS') ||
-    '-' || upper(substr(encode(gen_random_bytes(3), 'hex'), 1, 6));
+    '-' || upper(substr(encode(extensions.gen_random_bytes(3), 'hex'), 1, 6));
 
   insert into public.eventos_alerta_materna(usuario_id, codigo_referencia)
   values (v_aut.usuario_id, v_referencia)
