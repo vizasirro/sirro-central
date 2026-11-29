@@ -1,0 +1,106 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2.55.0";
+
+const allowedOrigins = new Set([
+  "https://www.sirro.net",
+  "https://sirro.net",
+]);
+
+const jsonHeaders = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store",
+};
+
+function corsHeaders(origin: string | null) {
+  return {
+    ...jsonHeaders,
+    "Access-Control-Allow-Origin": origin && allowedOrigins.has(origin)
+      ? origin
+      : "https://www.sirro.net",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+
+async function sha256(value: string) {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+
+  if (req.method === "OPTIONS") {
+    if (origin && !allowedOrigins.has(origin)) {
+      return new Response(null, { status: 403, headers: corsHeaders(origin) });
+    }
+    return new Response(null, { status: 204, headers: corsHeaders(origin) });
+  }
+
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ ok: false, message: "Metodo no permitido." }), {
+      status: 405,
+      headers: corsHeaders(origin),
+    });
+  }
+
+  if (!origin || !allowedOrigins.has(origin)) {
+    return new Response(JSON.stringify({ ok: false, message: "Origen no autorizado." }), {
+      status: 403,
+      headers: corsHeaders(origin),
+    });
+  }
+
+  let body: { code?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return new Response(JSON.stringify({ ok: false, message: "Solicitud no valida." }), {
+      status: 400,
+      headers: corsHeaders(origin),
+    });
+  }
+
+  const code = String(body.code ?? "").replace(/\D/g, "").slice(0, 4);
+  if (!/^\d{4}$/.test(code)) {
+    return new Response(JSON.stringify({ ok: false, message: "Codigo no valido." }), {
+      status: 400,
+      headers: corsHeaders(origin),
+    });
+  }
+
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  const connecting = req.headers.get("cf-connecting-ip") ?? "";
+  const userAgent = req.headers.get("user-agent") ?? "";
+  const fingerprint = await sha256(`${forwarded}|${connecting}|${userAgent}`);
+
+  const admin = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+
+  const { data, error } = await admin.rpc("sirro_activar_alerta_materna_interna", {
+    p_codigo: code,
+    p_huella: fingerprint,
+  });
+
+  if (error) {
+    console.error("maternal activation rpc", error.message);
+    return new Response(
+      JSON.stringify({ ok: false, message: "No se pudo activar la alerta. Intente nuevamente." }),
+      { status: 500, headers: corsHeaders(origin) },
+    );
+  }
+
+  const result = data ?? { ok: false, message: "No se pudo activar la alerta." };
+  const status = result.ok ? 200 : result.blocked ? 429 : 400;
+  return new Response(JSON.stringify(result), {
+    status,
+    headers: corsHeaders(origin),
+  });
+});
