@@ -166,7 +166,7 @@ function fillDestinations(){
 async function refreshAll(){
   await Promise.all([loadCases(),loadTramos(),loadMovements(),loadNotifications(),loadEmailPreferences(),loadUsers(),loadAudit()]);
   renderStats(); renderReceived(); renderTracking(); renderMonitoring(); renderEvaluation(); renderNotifications(); renderUsers();
-  if(emailPreferences?.correo_activo) sb.functions.invoke('sirro-send-email-notifications').catch(()=>{});
+  sb.functions.invoke('sirro-send-maternal-alerts').catch(()=>{});\n  if(emailPreferences?.correo_activo) sb.functions.invoke('sirro-send-email-notifications').catch(()=>{});
 }
 async function fetchAll(table,order='creado_en'){
   const pageSize=1000, rows=[];
