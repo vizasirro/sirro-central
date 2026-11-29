@@ -20,18 +20,34 @@ Deno.serve(async (req: Request) => {
     return new Response("Metodo no permitido", { status: 405 });
   }
 
-  const auth = req.headers.get("Authorization") ?? "";
-  const userClient = createClient(
+  const admin = createClient(
     Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_ANON_KEY")!,
-    { global: { headers: { Authorization: auth } } },
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
-  const { data: { user } } = await userClient.auth.getUser();
-  if (!user) {
-    return new Response(JSON.stringify({ error: "No autorizado" }), {
-      status: 401,
-      headers: jsonHeaders,
+
+  let internalCron = false;
+  const cronToken = req.headers.get("x-sirro-maternal-cron") ?? "";
+  if (cronToken) {
+    const validation = await admin.rpc("sirro_validar_token_cron_alerta_materna", {
+      p_token: cronToken,
     });
+    internalCron = validation.error === null && validation.data === true;
+  }
+
+  if (!internalCron) {
+    const auth = req.headers.get("Authorization") ?? "";
+    const userClient = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      { global: { headers: { Authorization: auth } } },
+    );
+    const { data: { user } } = await userClient.auth.getUser();
+    if (!user) {
+      return new Response(JSON.stringify({ error: "No autorizado" }), {
+        status: 401,
+        headers: jsonHeaders,
+      });
+    }
   }
 
   const resendKey = Deno.env.get("RESEND_API_KEY");
@@ -42,11 +58,6 @@ Deno.serve(async (req: Request) => {
       headers: jsonHeaders,
     });
   }
-
-  const admin = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  );
   const { data: jobs, error } = await admin.rpc(
     "sirro_reclamar_alertas_maternas_email",
     { p_limite: 25 },
