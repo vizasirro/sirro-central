@@ -9,6 +9,7 @@
   const codeGate = () => byId('maternalAlertCodeGate');
   const codeInput = () => byId('maternalAlertCode');
   const message = () => byId('maternalAlertAccessMsg');
+  const TEST_MODE = true;
 
   function showMessage(text, type = '') {
     const target = message();
@@ -138,7 +139,8 @@
       driverStatus: value('maternalDriverStatus'),
       initialCareTime: value('maternalInitialCareTime'),
       departureTime: value('maternalDepartureTime'),
-      measures: value('maternalMeasures')
+      measures: value('maternalMeasures'),
+      testMode: TEST_MODE
     };
   }
 
@@ -164,7 +166,7 @@
     if (submitting) return;
 
     const confirmed = window.confirm(
-      '¿Confirma que la información es correcta y desea ENVIAR esta Alerta Materna real? El correo se enviará inmediatamente a los tres destinatarios autorizados.'
+      '¿Confirma que desea ENVIAR esta PRUEBA de Alerta Materna? Se enviará a los tres destinatarios autorizados como SIMULACIÓN y no requerirá acción operativa.'
     );
     if (!confirmed) return;
 
@@ -172,9 +174,9 @@
     const button = byId('maternalAlertContinueBtn');
     if (button) {
       button.disabled = true;
-      button.textContent = 'Enviando alerta…';
+      button.textContent = 'Enviando prueba…';
     }
-    showMessage('Validando autorización, registrando la alerta y enviando los correos…');
+    showMessage('Validando autorización, registrando la simulación y enviando los correos de prueba…');
 
     try {
       const { data, error } = await sb.functions.invoke('sirro-activate-maternal-alert', {
@@ -196,7 +198,7 @@
         : 'El envío de correo fue iniciado de inmediato.';
       resetForm();
       showMessage(
-        `Alerta activada correctamente. Referencia: ${data.reference}. Se notificó a ${data.recipients || 3} destinatarios. ${delivery}`,
+        `Prueba de Alerta Materna enviada correctamente. Referencia: ${data.reference}. Se notificó a ${data.recipients || 3} destinatarios como simulación. ${delivery}`,
         'ok'
       );
       message()?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -209,7 +211,7 @@
       submitting = false;
       if (button) {
         button.disabled = false;
-        button.textContent = 'ENVIAR ALERTA MATERNA';
+        button.textContent = 'ENVIAR ALERTA DE PRUEBA';
       }
     }
   }
