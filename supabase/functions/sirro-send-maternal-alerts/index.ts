@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.55.0";
 
 const jsonHeaders = { "Content-Type": "application/json; charset=utf-8" };
 const appUrl = "https://www.sirro.net/index.html";
-const defaultFrom = "🚨 Alerta Materna Olancho <alertamaterna@sirro.net>";
+const defaultFrom = "🔴🚨 Alerta Materna Olancho <alertamaterna@sirro.net>";
 
 function escapeHtml(value: unknown) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -15,7 +15,7 @@ function urgentFrom(configured: string | undefined) {
   if (!configured?.trim()) return defaultFrom;
   const bracketed = configured.match(/<([^>]+)>/);
   const address = (bracketed?.[1] ?? configured).trim();
-  return `🚨 Alerta Materna Olancho <${address}>`;
+  return `🔴🚨 Alerta Materna Olancho <${address}>`;
 }
 
 const obstetricStatus: Record<string, string> = {
@@ -126,7 +126,7 @@ Deno.serve(async (req: Request) => {
     const subject = isTest
       ? queuedSubject
       : level === "ROJO"
-      ? `🚨🚨 ALERTA ROJA MATERNA · ${job.codigo_referencia}`
+      ? `🔴🚨 ALERTA ROJA MATERNA · ${job.codigo_referencia}`
       : `🚨 ALERTA MATERNA NIVEL ${level} · ${job.codigo_referencia}`;
     const html = isTest
       ? `<div style="font-family:Arial,sans-serif;color:#17312b"><h2>${escapeHtml(subject)}</h2><p><strong>Código de referencia:</strong> ${escapeHtml(job.codigo_referencia)}</p><p>SIMULACIÓN CONTROLADA: este mensaje comprueba la entrega del correo de Alerta Materna. No corresponde a un caso real y no requiere ninguna acción.</p></div>`
