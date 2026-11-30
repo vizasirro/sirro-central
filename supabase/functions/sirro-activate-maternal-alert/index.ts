@@ -4,6 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.55.0";
 const allowedOrigins = new Set([
   "https://www.sirro.net",
   "https://sirro.net",
+  "https://sirro-central.vercel.app",
 ]);
 
 const jsonHeaders = {
