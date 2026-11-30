@@ -39,19 +39,64 @@
     window.setTimeout(() => codeInput()?.focus(), 0);
   }
 
-  function continueToForm() {
+  let validatingCode = false;
+
+  async function continueToForm() {
     const code = value('maternalAlertCode').replace(/\D/g, '').slice(0, 4);
+    const button = byId('maternalAlertCodeContinueBtn');
     if (codeInput()) codeInput().value = code;
     if (code.length !== 4) {
       showMessage('Ingrese los cuatro dígitos de autorización.', 'error');
       codeInput()?.focus();
       return;
     }
-    codeGate()?.classList.add('hidden');
-    form()?.classList.remove('hidden');
-    showMessage('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    window.setTimeout(() => byId('maternalPatientName')?.focus(), 0);
+    if (validatingCode) return;
+
+    validatingCode = true;
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'VALIDANDO CÓDIGO…';
+    }
+    codeGate()?.classList.remove('hidden');
+    form()?.classList.add('hidden');
+    showMessage('Validando el código de autorización…');
+
+    try {
+      const { data, error } = await sb.functions.invoke('sirro-activate-maternal-alert', {
+        body: { code, mode: 'VALIDAR_CODIGO' }
+      });
+      if (error || !data?.ok) {
+        let detail = data?.message || '';
+        if (!detail && error?.context) {
+          try {
+            const body = await error.context.json();
+            detail = body?.message || '';
+          } catch {}
+        }
+        throw new Error(detail || 'Código incorrecto. No puede abrir el formulario.');
+      }
+
+      codeGate()?.classList.add('hidden');
+      form()?.classList.remove('hidden');
+      showMessage('');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.setTimeout(() => byId('maternalPatientName')?.focus(), 0);
+    } catch (error) {
+      codeGate()?.classList.remove('hidden');
+      form()?.classList.add('hidden');
+      showMessage(
+        error instanceof Error ? error.message : 'Código incorrecto. No puede abrir el formulario.',
+        'error'
+      );
+      codeInput()?.focus();
+      codeInput()?.select();
+    } finally {
+      validatingCode = false;
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'CONTINUAR AL FORMULARIO';
+      }
+    }
   }
 
   function returnToCode() {
