@@ -2,8 +2,10 @@
   'use strict';
 
   const byId = id => document.getElementById(id);
+  const value = id => String(byId(id)?.value || '').trim();
   const loginView = () => byId('loginView');
   const accessView = () => byId('maternalAlertAccessView');
+  const form = () => byId('maternalAlertForm');
   const codeInput = () => byId('maternalAlertCode');
   const message = () => byId('maternalAlertAccessMsg');
 
@@ -14,52 +16,136 @@
     target.className = text ? `notice ${type}`.trim() : '';
   }
 
+  function resetForm() {
+    form()?.reset();
+    byId('maternalPatientIdentity')?.removeAttribute('disabled');
+    byId('maternalOtherEmergencyWrap')?.classList.add('hidden');
+    byId('maternalOtherEmergency')?.removeAttribute('required');
+    byId('maternalDestinationHospital')?.removeAttribute('required');
+  }
+
   function openAccess() {
     loginView()?.classList.add('hidden');
     accessView()?.classList.remove('hidden');
+    resetForm();
     showMessage('');
-    if (codeInput()) codeInput().value = '';
-    window.setTimeout(() => codeInput()?.focus(), 0);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.setTimeout(() => byId('maternalPatientName')?.focus(), 0);
   }
 
   function backToLogin() {
     accessView()?.classList.add('hidden');
     loginView()?.classList.remove('hidden');
+    resetForm();
     showMessage('');
     try { window.SIRRO_AUTH_SECURITY?.mount?.('login'); } catch {}
     window.setTimeout(() => byId('loginUser')?.focus(), 0);
   }
 
+  function onlyDigits(id, max) {
+    const input = byId(id);
+    if (!input) return;
+    input.addEventListener('input', () => {
+      input.value = String(input.value || '').replace(/\D/g, '').slice(0, max);
+      showMessage('');
+    });
+  }
+
+  function selectedCauses() {
+    return [...document.querySelectorAll('.maternal-alert-cause:checked')].map(input => input.value);
+  }
+
+  function updateIdentity() {
+    const pending = Boolean(byId('maternalIdentityPending')?.checked);
+    const identity = byId('maternalPatientIdentity');
+    if (!identity) return;
+    identity.disabled = pending;
+    identity.required = !pending;
+    if (pending) identity.value = '';
+  }
+
+  function updateOtherCause() {
+    const checked = Boolean(byId('maternalOtherCauseCheck')?.checked);
+    byId('maternalOtherEmergencyWrap')?.classList.toggle('hidden', !checked);
+    const detail = byId('maternalOtherEmergency');
+    if (detail) {
+      detail.required = checked;
+      if (!checked) detail.value = '';
+    }
+  }
+
+  function updateTransfer() {
+    const needsDestination = ['URGENTE', 'PROBABLE'].includes(value('maternalTransferDecision'));
+    const destination = byId('maternalDestinationHospital');
+    if (destination) destination.required = needsDestination;
+  }
+
+  function alertPayload() {
+    return {
+      patientName: value('maternalPatientName'),
+      patientIdentity: value('maternalPatientIdentity'),
+      identityPending: Boolean(byId('maternalIdentityPending')?.checked),
+      patientAge: value('maternalPatientAge'),
+      obstetricStatus: value('maternalObstetricStatus'),
+      familyPhone: value('maternalFamilyPhone'),
+      causes: selectedCauses(),
+      otherEmergency: value('maternalOtherEmergency'),
+      alertLevel: value('maternalAlertLevel'),
+      consciousness: value('maternalConsciousness'),
+      systolicPressure: value('maternalSystolicPressure'),
+      diastolicPressure: value('maternalDiastolicPressure'),
+      pulse: value('maternalPulse'),
+      temperature: value('maternalTemperature'),
+      oxygenSaturation: value('maternalOxygenSaturation'),
+      bleeding: value('maternalBleeding'),
+      transferDecision: value('maternalTransferDecision'),
+      destinationHospital: value('maternalDestinationHospital'),
+      ambulanceStatus: value('maternalAmbulanceStatus'),
+      driverStatus: value('maternalDriverStatus'),
+      initialCareTime: value('maternalInitialCareTime'),
+      departureTime: value('maternalDepartureTime'),
+      measures: value('maternalMeasures')
+    };
+  }
+
   let submitting = false;
 
-  async function continueAccess() {
-    const code = String(codeInput()?.value || '').replace(/\D/g, '').slice(0, 4);
-    const button = byId('maternalAlertContinueBtn');
+  async function activateAlert(event) {
+    event?.preventDefault();
+    const alertForm = form();
+    if (!alertForm?.reportValidity()) return;
+
+    const code = value('maternalAlertCode').replace(/\D/g, '').slice(0, 4);
     if (codeInput()) codeInput().value = code;
     if (code.length !== 4) {
       showMessage('Ingrese los cuatro dígitos de autorización.', 'error');
       codeInput()?.focus();
       return;
     }
+    if (!selectedCauses().length) {
+      showMessage('Seleccione al menos una causa observada.', 'error');
+      byId('maternalAlertCauses')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     if (submitting) return;
 
     const confirmed = window.confirm(
-      '¿Confirma que desea ACTIVAR una Alerta Materna real? Se notificará inmediatamente por correo a los destinatarios autorizados.'
+      '¿Confirma que la información es correcta y desea ACTIVAR una Alerta Materna real? El correo se enviará inmediatamente a los tres destinatarios autorizados.'
     );
     if (!confirmed) return;
 
     submitting = true;
+    const button = byId('maternalAlertContinueBtn');
     if (button) {
       button.disabled = true;
-      button.textContent = 'Activando…';
+      button.textContent = 'Activando y enviando…';
     }
-    showMessage('Validando autorización y activando la alerta…');
+    showMessage('Validando autorización, registrando la alerta y enviando los correos…');
 
     try {
       const { data, error } = await sb.functions.invoke('sirro-activate-maternal-alert', {
-        body: { code }
+        body: { code, alert: alertPayload() }
       });
-
       if (error || !data?.ok) {
         let detail = data?.message || '';
         if (!detail && error?.context) {
@@ -71,17 +157,18 @@
         throw new Error(detail || 'No se pudo activar la alerta. Verifique el código e intente nuevamente.');
       }
 
-      if (codeInput()) codeInput().value = '';
+      const delivery = data.email_dispatch === false
+        ? 'El aviso quedó registrado y continuará reintentándose automáticamente.'
+        : 'El envío de correo fue iniciado de inmediato.';
+      resetForm();
       showMessage(
-        `Alerta activada correctamente. Referencia: ${data.reference}. Se enviará el aviso a ${data.recipients || 3} destinatarios.`,
+        `Alerta activada correctamente. Referencia: ${data.reference}. Se notificó a ${data.recipients || 3} destinatarios. ${delivery}`,
         'ok'
       );
+      message()?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (error) {
-      showMessage(
-        error instanceof Error ? error.message : 'No se pudo activar la alerta. Intente nuevamente.',
-        'error'
-      );
-      codeInput()?.focus();
+      showMessage(error instanceof Error ? error.message : 'No se pudo activar la alerta. Intente nuevamente.', 'error');
+      message()?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } finally {
       submitting = false;
       if (button) {
@@ -93,28 +180,24 @@
 
   function install() {
     byId('openMaternalAlertBtn')?.addEventListener('click', openAccess);
-    const activateButton = byId('maternalAlertContinueBtn');
-    if (activateButton) activateButton.textContent = 'Activar alerta materna';
     byId('backFromMaternalAlertBtn')?.addEventListener('click', backToLogin);
-    byId('maternalAlertContinueBtn')?.addEventListener('click', continueAccess);
-    codeInput()?.addEventListener('input', event => {
-      event.target.value = String(event.target.value || '').replace(/\D/g, '').slice(0, 4);
-      showMessage('');
-    });
+    form()?.addEventListener('submit', activateAlert);
+    byId('maternalIdentityPending')?.addEventListener('change', updateIdentity);
+    byId('maternalOtherCauseCheck')?.addEventListener('change', updateOtherCause);
+    byId('maternalTransferDecision')?.addEventListener('change', updateTransfer);
+    document.querySelectorAll('.maternal-alert-cause').forEach(input => input.addEventListener('change', () => showMessage('')));
+    ['maternalPatientIdentity', 'maternalFamilyPhone', 'maternalAlertCode'].forEach((id, index) => onlyDigits(id, index === 0 ? 13 : index === 1 ? 8 : 4));
     codeInput()?.addEventListener('keydown', event => {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        continueAccess();
-      } else if (event.key === 'Escape') {
+      if (event.key === 'Escape') {
         event.preventDefault();
         backToLogin();
       }
     });
+    updateIdentity();
+    updateOtherCause();
+    updateTransfer();
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', install, { once: true });
-  } else {
-    install();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
+  else install();
 })();

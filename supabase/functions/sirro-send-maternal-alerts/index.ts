@@ -7,124 +7,128 @@ const defaultFrom = "Alerta Materna Olancho <alertamaterna@sirro.net>";
 
 function escapeHtml(value: unknown) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;",
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;",
   }[character] ?? character));
 }
 
+const obstetricStatus: Record<string, string> = {
+  EMBARAZADA: "Embarazada", TRABAJO_DE_PARTO: "En trabajo de parto", PUERPERA: "Puérpera",
+};
+const transferStatus: Record<string, string> = {
+  URGENTE: "Traslado urgente", PROBABLE: "Traslado probable",
+  NO: "No se plantea traslado", POR_DETERMINAR: "Por determinar",
+};
+
+function row(label: string, value: unknown) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  return `<tr><th style="text-align:left;vertical-align:top;padding:6px 10px 6px 0;color:#526b65;width:38%">${escapeHtml(label)}</th><td style="padding:6px 0">${escapeHtml(text)}</td></tr>`;
+}
+
+function section(title: string, rows: string) {
+  if (!rows) return "";
+  return `<h3 style="margin:22px 0 6px;color:#8f1d14">${escapeHtml(title)}</h3><table style="border-collapse:collapse;width:100%">${rows}</table>`;
+}
+
+function renderAlert(subject: string, reference: string, data: Record<string, unknown>) {
+  const origin = (data.origin ?? {}) as Record<string, unknown>;
+  const activator = (data.activatedBy ?? {}) as Record<string, unknown>;
+  const causes = Array.isArray(data.causes) ? data.causes.map(String) : [];
+  const identity = data.identityPending ? "Identidad pendiente" : data.patientIdentity;
+  const pressure = data.systolicPressure || data.diastolicPressure
+    ? `${data.systolicPressure || "—"}/${data.diastolicPressure || "—"} mmHg` : "";
+  const causesHtml = causes.length
+    ? `<ul style="margin:6px 0 0;padding-left:22px">${causes.map((cause) => `<li style="margin:4px 0">${escapeHtml(cause)}</li>`).join("")}</ul>` : "";
+
+  const originRows = row("Establecimiento", origin.facility) + row("Municipio", origin.municipality) + row("ECOR", origin.ecor);
+  const patientRows = row("Paciente", data.patientName) + row("Identidad", identity) +
+    row("Edad", data.patientAge ? `${data.patientAge} años` : "") +
+    row("Estado obstétrico", obstetricStatus[String(data.obstetricStatus)] ?? data.obstetricStatus) +
+    row("Celular del familiar", data.familyPhone);
+  const clinicalRows = row("Nivel de alerta", data.alertLevel) + row("Estado de conciencia", data.consciousness) +
+    row("Presión arterial", pressure) + row("Pulso", data.pulse ? `${data.pulse} lpm` : "") +
+    row("Temperatura", data.temperature ? `${data.temperature} °C` : "") +
+    row("Saturación", data.oxygenSaturation ? `${data.oxygenSaturation}%` : "") + row("Sangrado observado", data.bleeding);
+  const transferRows = row("Situación del traslado", transferStatus[String(data.transferDecision)] ?? data.transferDecision) +
+    row("Hospital de destino", data.destinationHospital) + row("Ambulancia", data.ambulanceStatus) +
+    row("Motorista", data.driverStatus) + row("Hora de atención inicial", data.initialCareTime) +
+    row("Hora prevista/salida", data.departureTime) + row("Medidas realizadas", data.measures);
+  const activatorRows = row("Personal que activa", activator.name) + row("Cargo", activator.job) +
+    row("Teléfono", activator.phone) + row("Correo", activator.email);
+
+  return `<div style="font-family:Arial,sans-serif;color:#17312b;max-width:720px;margin:auto">
+    <div style="background:#8f1d14;color:#fff;padding:18px 20px;border-radius:12px 12px 0 0">
+      <h2 style="margin:0">${escapeHtml(subject)}</h2><p style="margin:8px 0 0"><strong>Referencia:</strong> ${escapeHtml(reference)}</p>
+    </div>
+    <div style="border:1px solid #d8e2df;border-top:0;padding:18px 20px;border-radius:0 0 12px 12px">
+      <p style="font-weight:700;color:#8f1d14">ALERTA REAL. Inicie o continúe la coordinación correspondiente sin esperar este correo.</p>
+      ${section("Origen", originRows)}${section("Paciente", patientRows)}
+      <h3 style="margin:22px 0 6px;color:#8f1d14">Causas observadas</h3>${causesHtml}
+      ${data.otherEmergency ? `<p><strong>Descripción adicional:</strong> ${escapeHtml(data.otherEmergency)}</p>` : ""}
+      ${section("Condición observada", clinicalRows)}${section("Traslado y acciones", transferRows)}${section("Activación", activatorRows)}
+      <p style="margin-top:22px"><a href="${appUrl}" style="background:#0b6b57;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Abrir SIRRO</a></p>
+      <p style="color:#607a74;font-size:12px">Información confidencial para destinatarios autorizados. No reenvíe fuera del equipo responsable.</p>
+      <p style="color:#607a74;font-size:12px"><strong>Mensaje automático de Alerta Materna Olancho. No responda este correo.</strong></p>
+    </div>
+  </div>`;
+}
+
 Deno.serve(async (req: Request) => {
-  if (req.method !== "POST") {
-    return new Response("Metodo no permitido", { status: 405 });
-  }
-
-  const admin = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  );
-
+  if (req.method !== "POST") return new Response("Método no permitido", { status: 405 });
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   let internalCron = false;
   const cronToken = req.headers.get("x-sirro-maternal-cron") ?? "";
   if (cronToken) {
-    const validation = await admin.rpc("sirro_validar_token_cron_alerta_materna", {
-      p_token: cronToken,
-    });
+    const validation = await admin.rpc("sirro_validar_token_cron_alerta_materna", { p_token: cronToken });
     internalCron = validation.error === null && validation.data === true;
   }
-
-  if (!internalCron) {
-    const auth = req.headers.get("Authorization") ?? "";
-    const userClient = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: auth } } },
-    );
+  const auth = req.headers.get("Authorization") ?? "";
+  const internalService = auth === `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "__missing__"}`;
+  if (!internalCron && !internalService) {
+    const userClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: auth } },
+    });
     const { data: { user } } = await userClient.auth.getUser();
-    if (!user) {
-      return new Response(JSON.stringify({ error: "No autorizado" }), {
-        status: 401,
-        headers: jsonHeaders,
-      });
-    }
+    if (!user) return new Response(JSON.stringify({ error: "No autorizado" }), { status: 401, headers: jsonHeaders });
   }
 
   const resendKey = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("SIRRO_MATERNAL_EMAIL_FROM") || defaultFrom;
-  if (!resendKey) {
-    return new Response(JSON.stringify({ error: "Servicio de correo pendiente de configuracion" }), {
-      status: 503,
-      headers: jsonHeaders,
-    });
-  }
-  const { data: jobs, error } = await admin.rpc(
-    "sirro_reclamar_alertas_maternas_email",
-    { p_limite: 25 },
-  );
-  if (error) {
-    return new Response(JSON.stringify({ error: "No se pudo procesar la cola materna" }), {
-      status: 500,
-      headers: jsonHeaders,
-    });
-  }
+  if (!resendKey) return new Response(JSON.stringify({ error: "Servicio de correo pendiente de configuración" }), { status: 503, headers: jsonHeaders });
+  const { data: jobs, error } = await admin.rpc("sirro_reclamar_alertas_maternas_email", { p_limite: 25 });
+  if (error) return new Response(JSON.stringify({ error: "No se pudo procesar la cola materna" }), { status: 500, headers: jsonHeaders });
 
   let sent = 0;
+  const eventCache = new Map<string, Record<string, unknown>>();
   for (const job of jobs ?? []) {
-    const subject = String(job.asunto ?? "Alerta Materna")
-      .replace(/[\r\n]+/g, " ")
-      .slice(0, 160);
+    const subject = String(job.asunto ?? "Alerta Materna").replace(/[\r\n]+/g, " ").slice(0, 160);
     const isTest = subject.includes("[PRUEBA]");
-    const code = job.codigo_referencia
-      ? `<p><strong>Codigo de referencia:</strong> ${escapeHtml(job.codigo_referencia)}</p>`
-      : "";
-    const html = `<div style="font-family:Arial,sans-serif;color:#17312b">
-      <h2>${escapeHtml(subject)}</h2>
-      ${code}
-      <p>${isTest
-        ? "SIMULACION CONTROLADA: este mensaje comprueba la entrega del correo de Alerta Materna. No corresponde a un caso real y no requiere ninguna accion."
-        : "Existe una alerta administrativa materna pendiente dentro de su alcance autorizado."}</p>
-      ${isTest ? "" : `<p><a href="${appUrl}" style="background:#8b1e3f;color:white;padding:10px 16px;border-radius:8px;text-decoration:none">Abrir SIRRO</a></p>`}
-      <p style="color:#607a74;font-size:12px">Por seguridad, este correo no contiene nombres, identidad, diagnostico ni informacion clinica.</p>
-      <p style="color:#607a74;font-size:12px"><strong>Mensaje automatico de Alerta Materna Olancho. No responda este correo.</strong></p>
-    </div>`;
-
+    let alertData: Record<string, unknown> = {};
+    if (job.evento_id) {
+      if (eventCache.has(job.evento_id)) alertData = eventCache.get(job.evento_id)!;
+      else {
+        const result = await admin.from("eventos_alerta_materna").select("datos_alerta").eq("id", job.evento_id).maybeSingle();
+        alertData = (result.data?.datos_alerta ?? {}) as Record<string, unknown>;
+        eventCache.set(job.evento_id, alertData);
+      }
+    }
+    const html = isTest
+      ? `<div style="font-family:Arial,sans-serif;color:#17312b"><h2>${escapeHtml(subject)}</h2><p><strong>Código de referencia:</strong> ${escapeHtml(job.codigo_referencia)}</p><p>SIMULACIÓN CONTROLADA: este mensaje comprueba la entrega del correo de Alerta Materna. No corresponde a un caso real y no requiere ninguna acción.</p></div>`
+      : renderAlert(subject, String(job.codigo_referencia ?? ""), alertData);
     try {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${resendKey}`,
-          "Idempotency-Key": `sirro-maternal-${job.id}`,
-        },
-        body: JSON.stringify({
-          from,
-          to: [job.destinatario],
-          subject,
-          html,
-        }),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}`, "Idempotency-Key": `sirro-maternal-${job.id}` },
+        body: JSON.stringify({ from, to: [job.destinatario], subject, html }),
       });
-      if (!response.ok) {
-        const detail = (await response.text()).slice(0, 200);
-        throw new Error(`Proveedor de correo: ${response.status}${detail ? ` - ${detail}` : ""}`);
-      }
-      await admin.rpc("sirro_resultado_alerta_materna_email", {
-        p_id: job.id,
-        p_enviado: true,
-        p_error: null,
-      });
+      if (!response.ok) throw new Error(`Proveedor de correo: ${response.status} - ${(await response.text()).slice(0, 200)}`);
+      await admin.rpc("sirro_resultado_alerta_materna_email", { p_id: job.id, p_enviado: true, p_error: null });
       sent++;
     } catch (error) {
       await admin.rpc("sirro_resultado_alerta_materna_email", {
-        p_id: job.id,
-        p_enviado: false,
-        p_error: error instanceof Error ? error.message : "Error de envio",
+        p_id: job.id, p_enviado: false, p_error: error instanceof Error ? error.message : "Error de envío",
       });
     }
   }
-
-  return new Response(JSON.stringify({ processed: jobs?.length ?? 0, sent }), {
-    headers: jsonHeaders,
-  });
+  return new Response(JSON.stringify({ processed: jobs?.length ?? 0, sent }), { headers: jsonHeaders });
 });
-

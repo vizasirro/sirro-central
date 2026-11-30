@@ -56,7 +56,7 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  let body: { code?: unknown };
+  let body: { code?: unknown; alert?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -69,6 +69,14 @@ Deno.serve(async (req: Request) => {
   const code = String(body.code ?? "").replace(/\D/g, "").slice(0, 4);
   if (!/^\d{4}$/.test(code)) {
     return new Response(JSON.stringify({ ok: false, message: "Codigo no valido." }), {
+      status: 400,
+      headers: corsHeaders(origin),
+    });
+  }
+
+  const alert = body.alert;
+  if (!alert || typeof alert !== "object" || Array.isArray(alert) || JSON.stringify(alert).length > 20000) {
+    return new Response(JSON.stringify({ ok: false, message: "Complete la información de la alerta." }), {
       status: 400,
       headers: corsHeaders(origin),
     });
@@ -87,6 +95,7 @@ Deno.serve(async (req: Request) => {
 
   const { data, error } = await admin.rpc("sirro_activar_alerta_materna_interna", {
     p_codigo: code,
+    p_datos: alert,
     p_huella: fingerprint,
   });
 
@@ -99,6 +108,22 @@ Deno.serve(async (req: Request) => {
   }
 
   const result = data ?? { ok: false, message: "No se pudo activar la alerta." };
+  if (result.ok) {
+    try {
+      const response = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/sirro-send-maternal-alerts`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+          "Content-Type": "application/json",
+        },
+        body: "{}",
+      });
+      result.email_dispatch = response.ok;
+    } catch (dispatchError) {
+      console.error("maternal email dispatch", dispatchError);
+      result.email_dispatch = false;
+    }
+  }
   const status = result.ok ? 200 : result.blocked ? 429 : 400;
   return new Response(JSON.stringify(result), {
     status,

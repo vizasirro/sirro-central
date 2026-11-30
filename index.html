@@ -38,8 +38,8 @@ button:disabled{opacity:.55;cursor:not-allowed}.ghost{background:#e9f1ef;color:#
 .notification-settings{border-top:1px solid #d7e4e0;margin-top:18px;padding-top:16px}.switch-row{display:flex;align-items:center;gap:10px;margin:10px 0}.switch-row input{width:auto;margin:0}.notification-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px}.notification-options label{display:flex;align-items:center;gap:9px;font-weight:550}.notification-options input{width:auto;margin:0}.settings-status{margin-top:10px}
 .survey-door{display:block;margin-top:14px;padding:13px 14px;border:2px solid #0b6b57;border-radius:11px;background:#f1f8f6;text-decoration:none;text-align:left}.survey-door strong{display:block;color:#0b6b57;font-size:14px}.survey-door span{display:block;color:#607a74;font-size:12px;line-height:1.4;margin-top:4px}.survey-door b{display:block;color:#0b6b57;font-size:12px;margin-top:8px}
 .maternal-alert-entry{display:block;width:100%;margin:0 0 18px;padding:16px;background:#b42318;border:3px solid #7a170f;box-shadow:0 5px 16px #b4231838;font-size:17px;letter-spacing:.02em}.maternal-alert-entry:hover{background:#941b13}.maternal-alert-entry:focus-visible{outline:3px solid #f6c453;outline-offset:3px}
-.maternal-alert-access{border-top:6px solid #b42318}.maternal-alert-access h2{color:#8f1d14;margin-bottom:6px}.maternal-alert-code{max-width:210px;margin:12px auto 16px!important;text-align:center;font-size:28px;font-weight:800;letter-spacing:.55em;padding-left:calc(10px + .55em);font-variant-numeric:tabular-nums}.maternal-alert-actions{display:grid;gap:9px}.maternal-alert-continue{background:#b42318}.maternal-alert-continue:hover{background:#941b13}
-@media(max-width:760px){.stats{grid-template-columns:1fr 1fr}.formgrid,.filters,.notification-options{grid-template-columns:1fr}.userbar{align-items:flex-start;flex-direction:column}.brand-logo{width:50px;height:50px}}
+.maternal-alert-access{max-width:760px;border-top:6px solid #b42318;text-align:left}.maternal-alert-access h2{color:#8f1d14;margin:0 0 6px}.maternal-alert-access h3{color:#6f1812;margin:22px 0 8px;border-bottom:1px solid #ead4d1;padding-bottom:6px}.maternal-alert-warning{background:#fff3cd;border:1px solid #e6c45a;border-radius:10px;padding:12px;color:#664d03}.maternal-alert-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}.maternal-alert-grid .full{grid-column:1/-1}.maternal-alert-checkbox{display:flex;align-items:flex-start;gap:9px;font-weight:550;margin:7px 0}.maternal-alert-checkbox input{width:auto;margin:3px 0 0}.maternal-alert-causes{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;border:1px solid #d7e4e0;border-radius:10px;padding:10px}.maternal-alert-code{max-width:210px;margin:12px 0 16px!important;text-align:center;font-size:28px;font-weight:800;letter-spacing:.55em;padding-left:calc(10px + .55em);font-variant-numeric:tabular-nums}.maternal-alert-actions{display:grid;gap:9px}.maternal-alert-continue{background:#b42318;font-size:16px;padding:13px}.maternal-alert-continue:hover{background:#941b13}.maternal-alert-optional{color:#607a74;font-weight:500;font-size:13px}
+@media(max-width:760px){.stats{grid-template-columns:1fr 1fr}.formgrid,.filters,.notification-options,.maternal-alert-grid,.maternal-alert-causes{grid-template-columns:1fr}.maternal-alert-grid .full{grid-column:auto}.userbar{align-items:flex-start;flex-direction:column}.brand-logo{width:50px;height:50px}}
 </style>
 </head>
 <body>
@@ -68,15 +68,70 @@ button:disabled{opacity:.55;cursor:not-allowed}.ghost{background:#e9f1ef;color:#
 
 <section id="maternalAlertAccessView" class="card narrow login-card maternal-alert-access hidden" aria-labelledby="maternalAlertAccessTitle">
   <h2 id="maternalAlertAccessTitle">Alerta Materna Olancho</h2>
-  <p>Ingrese su código de autorización de cuatro dígitos.</p>
-  <label for="maternalAlertCode">Código de autorización</label>
-  <input id="maternalAlertCode" class="maternal-alert-code" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="one-time-code" aria-describedby="maternalAlertCodeHint maternalAlertAccessMsg">
-  <p id="maternalAlertCodeHint" class="hint">Uso exclusivo de personal autorizado.</p>
-  <div class="maternal-alert-actions">
-    <button id="maternalAlertContinueBtn" type="button" class="maternal-alert-continue">Continuar</button>
-    <button id="backFromMaternalAlertBtn" type="button" class="ghost">Volver al ingreso</button>
-  </div>
-  <div id="maternalAlertAccessMsg" aria-live="polite"></div>
+  <p class="maternal-alert-warning"><strong>Si existe peligro inmediato, inicie sin demora la atención y la coordinación del traslado.</strong> Completar este formulario no sustituye la atención médica.</p>
+  <form id="maternalAlertForm">
+    <h3>Paciente</h3>
+    <div class="maternal-alert-grid">
+      <label>Nombre completo<input id="maternalPatientName" maxlength="150" autocomplete="name" required></label>
+      <label>Edad<input id="maternalPatientAge" type="number" inputmode="numeric" min="1" max="99" required></label>
+      <label>Identidad<input id="maternalPatientIdentity" inputmode="numeric" pattern="[0-9]{13}" minlength="13" maxlength="13"></label>
+      <label>Estado obstétrico<select id="maternalObstetricStatus" required><option value="">Seleccione</option><option value="EMBARAZADA">Embarazada</option><option value="TRABAJO_DE_PARTO">En trabajo de parto</option><option value="PUERPERA">Puérpera</option></select></label>
+      <label class="maternal-alert-checkbox full"><input id="maternalIdentityPending" type="checkbox"> Identidad pendiente</label>
+      <label>Celular del familiar <span class="maternal-alert-optional">(opcional)</span><input id="maternalFamilyPhone" inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8"></label>
+    </div>
+
+    <h3>Causas observadas <span class="maternal-alert-optional">(seleccione una o varias)</span></h3>
+    <div id="maternalAlertCauses" class="maternal-alert-causes">
+      <label class="maternal-alert-checkbox"><input class="maternal-alert-cause" type="checkbox" value="Sangrado vaginal durante el embarazo"> Sangrado vaginal durante el embarazo</label>
+      <label class="maternal-alert-checkbox"><input class="maternal-alert-cause" type="checkbox" value="Sangrado abundante después del parto"> Sangrado abundante después del parto</label>
+      <label class="maternal-alert-checkbox"><input class="maternal-alert-cause" type="checkbox" value="Convulsiones"> Convulsiones</label>
+      <label class="maternal-alert-checkbox"><input class="maternal-alert-cause" type="checkbox" value="Pérdida de conciencia o desmayo"> Pérdida de conciencia o desmayo</label>
+      <label class="maternal-alert-checkbox"><input class="maternal-alert-cause" type="checkbox" value="Presión arterial elevada"> Presión arterial elevada</label>
+      <label class="maternal-alert-checkbox"><input class="maternal-alert-cause" type="checkbox" value="Dolor de cabeza intenso o visión borrosa"> Dolor de cabeza intenso o visión borrosa</label>
+      <label class="maternal-alert-checkbox"><input class="maternal-alert-cause" type="checkbox" value="Dolor abdominal intenso"> Dolor abdominal intenso</label>
+      <label class="maternal-alert-checkbox"><input class="maternal-alert-cause" type="checkbox" value="Dificultad para respirar"> Dificultad para respirar</label>
+      <label class="maternal-alert-checkbox"><input class="maternal-alert-cause" type="checkbox" value="Trabajo de parto prolongado o parto obstruido"> Trabajo de parto prolongado o parto obstruido</label>
+      <label class="maternal-alert-checkbox"><input class="maternal-alert-cause" type="checkbox" value="Prolapso del cordón o presentación anormal"> Prolapso del cordón o presentación anormal</label>
+      <label class="maternal-alert-checkbox"><input class="maternal-alert-cause" type="checkbox" value="Retención de placenta"> Retención de placenta</label>
+      <label class="maternal-alert-checkbox"><input class="maternal-alert-cause" type="checkbox" value="Deterioro rápido de la condición de la paciente"> Deterioro rápido de la condición de la paciente</label>
+      <label class="maternal-alert-checkbox"><input id="maternalOtherCauseCheck" class="maternal-alert-cause" type="checkbox" value="Otra emergencia obstétrica"> Otra emergencia obstétrica</label>
+    </div>
+    <label id="maternalOtherEmergencyWrap" class="hidden">Describa la otra emergencia obstétrica<textarea id="maternalOtherEmergency" maxlength="500"></textarea></label>
+
+    <h3>Condición observada</h3>
+    <div class="maternal-alert-grid">
+      <label>Nivel de alerta<select id="maternalAlertLevel" required><option value="">Seleccione</option><option value="ROJO">Rojo · peligro inmediato</option><option value="NARANJA">Naranja · muy urgente</option><option value="AMARILLO">Amarillo · requiere vigilancia y coordinación</option></select></label>
+      <label>Estado de conciencia <span class="maternal-alert-optional">(si está disponible)</span><select id="maternalConsciousness"><option value="">No registrado</option><option>Alerta</option><option>Somnolienta</option><option>Confusa</option><option>Inconsciente</option><option>Convulsionando</option></select></label>
+      <label>Presión sistólica <span class="maternal-alert-optional">(mmHg)</span><input id="maternalSystolicPressure" type="number" inputmode="numeric" min="20" max="300"></label>
+      <label>Presión diastólica <span class="maternal-alert-optional">(mmHg)</span><input id="maternalDiastolicPressure" type="number" inputmode="numeric" min="10" max="200"></label>
+      <label>Pulso <span class="maternal-alert-optional">(lpm)</span><input id="maternalPulse" type="number" inputmode="numeric" min="20" max="250"></label>
+      <label>Temperatura <span class="maternal-alert-optional">(°C)</span><input id="maternalTemperature" type="number" inputmode="decimal" step="0.1" min="30" max="45"></label>
+      <label>Saturación de oxígeno <span class="maternal-alert-optional">(%)</span><input id="maternalOxygenSaturation" type="number" inputmode="numeric" min="30" max="100"></label>
+      <label>Sangrado observado<select id="maternalBleeding"><option value="">No registrado</option><option>No</option><option>Leve</option><option>Moderado</option><option>Abundante</option></select></label>
+    </div>
+
+    <h3>Traslado y acciones</h3>
+    <div class="maternal-alert-grid">
+      <label>Situación del traslado<select id="maternalTransferDecision" required><option value="">Seleccione</option><option value="URGENTE">Traslado urgente</option><option value="PROBABLE">Traslado probable</option><option value="NO">No se plantea traslado</option><option value="POR_DETERMINAR">Por determinar</option></select></label>
+      <label id="maternalDestinationWrap">Hospital de destino<input id="maternalDestinationHospital" maxlength="150" placeholder="Hospital o destino previsto"></label>
+      <label>Ambulancia <span class="maternal-alert-optional">(si aplica)</span><select id="maternalAmbulanceStatus"><option value="">No registrado</option><option>Disponible</option><option>Solicitada</option><option>En camino</option><option>No disponible</option><option>No aplica</option></select></label>
+      <label>Motorista <span class="maternal-alert-optional">(si aplica)</span><select id="maternalDriverStatus"><option value="">No registrado</option><option>Confirmado</option><option>Por confirmar</option><option>No disponible</option><option>No aplica</option></select></label>
+      <label>Hora de atención inicial <span class="maternal-alert-optional">(opcional)</span><input id="maternalInitialCareTime" type="time"></label>
+      <label>Hora prevista o de salida <span class="maternal-alert-optional">(opcional)</span><input id="maternalDepartureTime" type="time"></label>
+      <label class="full">Medidas realizadas o coordinación iniciada <span class="maternal-alert-optional">(opcional)</span><textarea id="maternalMeasures" maxlength="1000"></textarea></label>
+    </div>
+
+    <h3>Autorización</h3>
+    <p>El código identifica al personal que activa la alerta y su establecimiento, municipio y ECOR.</p>
+    <label for="maternalAlertCode">Código de autorización de cuatro dígitos</label>
+    <input id="maternalAlertCode" class="maternal-alert-code" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="one-time-code" aria-describedby="maternalAlertCodeHint maternalAlertAccessMsg" required>
+    <p id="maternalAlertCodeHint" class="hint">Uso exclusivo de personal autorizado.</p>
+    <div class="maternal-alert-actions">
+      <button id="maternalAlertContinueBtn" type="submit" class="maternal-alert-continue">Activar alerta materna</button>
+      <button id="backFromMaternalAlertBtn" type="button" class="ghost">Volver al ingreso</button>
+    </div>
+    <div id="maternalAlertAccessMsg" aria-live="polite"></div>
+  </form>
 </section>
 
 <section id="forgotPasswordView" class="card narrow login-card hidden">
