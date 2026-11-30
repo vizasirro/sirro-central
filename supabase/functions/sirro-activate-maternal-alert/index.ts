@@ -56,7 +56,7 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  let body: { code?: unknown; alert?: unknown };
+  let body: { code?: unknown; alert?: unknown; mode?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -72,6 +72,34 @@ Deno.serve(async (req: Request) => {
       status: 400,
       headers: corsHeaders(origin),
     });
+  }
+
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  const connecting = req.headers.get("cf-connecting-ip") ?? "";
+  const userAgent = req.headers.get("user-agent") ?? "";
+  const fingerprint = await sha256(`${forwarded}|${connecting}|${userAgent}`);
+
+  const admin = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+
+  if (String(body.mode ?? "") === "VALIDAR_CODIGO") {
+    const { data, error } = await admin.rpc("sirro_validar_codigo_alerta_materna_interna", {
+      p_codigo: code,
+      p_huella: fingerprint,
+    });
+    if (error) {
+      console.error("maternal code validation rpc", error.message);
+      return new Response(
+        JSON.stringify({ ok: false, message: "No se pudo validar el código. Intente nuevamente." }),
+        { status: 500, headers: corsHeaders(origin) },
+      );
+    }
+    const result = data ?? { ok: false, message: "Código incorrecto. No puede abrir el formulario." };
+    const status = result.ok ? 200 : result.blocked ? 429 : 401;
+    return new Response(JSON.stringify(result), { status, headers: corsHeaders(origin) });
   }
 
   const alert = body.alert;
@@ -93,17 +121,6 @@ Deno.serve(async (req: Request) => {
       headers: corsHeaders(origin),
     });
   }
-
-  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
-  const connecting = req.headers.get("cf-connecting-ip") ?? "";
-  const userAgent = req.headers.get("user-agent") ?? "";
-  const fingerprint = await sha256(`${forwarded}|${connecting}|${userAgent}`);
-
-  const admin = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
 
   const { data, error } = await admin.rpc("sirro_activar_alerta_materna_interna", {
     p_codigo: code,
