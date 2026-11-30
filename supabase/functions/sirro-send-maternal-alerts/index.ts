@@ -2,13 +2,20 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.55.0";
 
 const jsonHeaders = { "Content-Type": "application/json; charset=utf-8" };
-const appUrl = "https://www.sirro.net";
-const defaultFrom = "Alerta Materna Olancho <alertamaterna@sirro.net>";
+const appUrl = "https://www.sirro.net/index.html";
+const defaultFrom = "🚨 Alerta Materna Olancho <alertamaterna@sirro.net>";
 
 function escapeHtml(value: unknown) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;",
   }[character] ?? character));
+}
+
+function urgentFrom(configured: string | undefined) {
+  if (!configured?.trim()) return defaultFrom;
+  const bracketed = configured.match(/<([^>]+)>/);
+  const address = (bracketed?.[1] ?? configured).trim();
+  return `🚨 Alerta Materna Olancho <${address}>`;
 }
 
 const obstetricStatus: Record<string, string> = {
@@ -57,16 +64,19 @@ function renderAlert(subject: string, reference: string, data: Record<string, un
     row("Teléfono", activator.phone) + row("Correo", activator.email);
 
   return `<div style="font-family:Arial,sans-serif;color:#17312b;max-width:720px;margin:auto">
-    <div style="background:#8f1d14;color:#fff;padding:18px 20px;border-radius:12px 12px 0 0">
-      <h2 style="margin:0">${escapeHtml(subject)}</h2><p style="margin:8px 0 0"><strong>Referencia:</strong> ${escapeHtml(reference)}</p>
+    <div style="display:none;max-height:0;overflow:hidden;color:transparent">🚨🚨 ALERTA MATERNA URGENTE · Atención inmediata · Abra SIRRO Central</div>
+    <div style="background:#b42318;color:#fff;padding:20px;border-radius:12px 12px 0 0;border:4px solid #7a170f">
+      <p style="margin:0 0 8px;font-size:26px;font-weight:900;letter-spacing:.02em">🚨 ALERTA ROJA VISIBLE 🚨</p>
+      <h2 style="margin:0;font-size:22px">${escapeHtml(subject)}</h2><p style="margin:10px 0 0;font-size:16px"><strong>Referencia:</strong> ${escapeHtml(reference)}</p>
     </div>
-    <div style="border:1px solid #d8e2df;border-top:0;padding:18px 20px;border-radius:0 0 12px 12px">
-      <p style="font-weight:700;color:#8f1d14">ALERTA REAL. Inicie o continúe la coordinación correspondiente sin esperar este correo.</p>
+    <div style="border:4px solid #b42318;border-top:0;padding:18px 20px;border-radius:0 0 12px 12px">
+      <p style="background:#fff0f0;border:2px solid #b42318;border-radius:8px;padding:12px;font-weight:900;color:#8f1d14">⚠️ ALERTA REAL: inicie o continúe la coordinación correspondiente sin esperar este correo.</p>
       ${section("Origen", originRows)}${section("Paciente", patientRows)}
       <h3 style="margin:22px 0 6px;color:#8f1d14">Causas observadas</h3>${causesHtml}
       ${data.otherEmergency ? `<p><strong>Descripción adicional:</strong> ${escapeHtml(data.otherEmergency)}</p>` : ""}
       ${section("Condición observada", clinicalRows)}${section("Traslado y acciones", transferRows)}${section("Activación", activatorRows)}
-      <p style="margin-top:22px"><a href="${appUrl}" style="background:#0b6b57;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Abrir SIRRO</a></p>
+      <p style="margin:26px 0;text-align:center"><a href="${appUrl}" style="display:inline-block;background:#b42318;color:#fff;padding:15px 24px;border:3px solid #7a170f;border-radius:9px;text-decoration:none;font-size:18px;font-weight:900">🚨 ABRIR SIRRO CENTRAL</a></p>
+      <p style="text-align:center;font-size:13px">Enlace directo: <a href="${appUrl}" style="color:#8f1d14;font-weight:700">${appUrl}</a></p>
       <p style="color:#607a74;font-size:12px">Información confidencial para destinatarios autorizados. No reenvíe fuera del equipo responsable.</p>
       <p style="color:#607a74;font-size:12px"><strong>Mensaje automático de Alerta Materna Olancho. No responda este correo.</strong></p>
     </div>
@@ -93,7 +103,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const resendKey = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("SIRRO_MATERNAL_EMAIL_FROM") || defaultFrom;
+  const from = urgentFrom(Deno.env.get("SIRRO_MATERNAL_EMAIL_FROM"));
   if (!resendKey) return new Response(JSON.stringify({ error: "Servicio de correo pendiente de configuración" }), { status: 503, headers: jsonHeaders });
   const { data: jobs, error } = await admin.rpc("sirro_reclamar_alertas_maternas_email", { p_limite: 25 });
   if (error) return new Response(JSON.stringify({ error: "No se pudo procesar la cola materna" }), { status: 500, headers: jsonHeaders });
@@ -101,8 +111,8 @@ Deno.serve(async (req: Request) => {
   let sent = 0;
   const eventCache = new Map<string, Record<string, unknown>>();
   for (const job of jobs ?? []) {
-    const subject = String(job.asunto ?? "Alerta Materna").replace(/[\r\n]+/g, " ").slice(0, 160);
-    const isTest = subject.includes("[PRUEBA]");
+    const queuedSubject = String(job.asunto ?? "Alerta Materna").replace(/[\r\n]+/g, " ").slice(0, 160);
+    const isTest = queuedSubject.includes("[PRUEBA]");
     let alertData: Record<string, unknown> = {};
     if (job.evento_id) {
       if (eventCache.has(job.evento_id)) alertData = eventCache.get(job.evento_id)!;
@@ -112,6 +122,12 @@ Deno.serve(async (req: Request) => {
         eventCache.set(job.evento_id, alertData);
       }
     }
+    const level = String(alertData.alertLevel ?? "ROJO").toUpperCase();
+    const subject = isTest
+      ? queuedSubject
+      : level === "ROJO"
+      ? `🚨🚨 ALERTA ROJA MATERNA · ${job.codigo_referencia}`
+      : `🚨 ALERTA MATERNA NIVEL ${level} · ${job.codigo_referencia}`;
     const html = isTest
       ? `<div style="font-family:Arial,sans-serif;color:#17312b"><h2>${escapeHtml(subject)}</h2><p><strong>Código de referencia:</strong> ${escapeHtml(job.codigo_referencia)}</p><p>SIMULACIÓN CONTROLADA: este mensaje comprueba la entrega del correo de Alerta Materna. No corresponde a un caso real y no requiere ninguna acción.</p></div>`
       : renderAlert(subject, String(job.codigo_referencia ?? ""), alertData);
@@ -119,7 +135,18 @@ Deno.serve(async (req: Request) => {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}`, "Idempotency-Key": `sirro-maternal-${job.id}` },
-        body: JSON.stringify({ from, to: [job.destinatario], subject, html }),
+        body: JSON.stringify({
+          from,
+          to: [job.destinatario],
+          subject,
+          html,
+          headers: {
+            "X-Priority": "1",
+            "Priority": "urgent",
+            "Importance": "high",
+            "X-Entity-Ref-ID": `sirro-maternal-${job.id}`,
+          },
+        }),
       });
       if (!response.ok) throw new Error(`Proveedor de correo: ${response.status} - ${(await response.text()).slice(0, 200)}`);
       await admin.rpc("sirro_resultado_alerta_materna_email", { p_id: job.id, p_enviado: true, p_error: null });
