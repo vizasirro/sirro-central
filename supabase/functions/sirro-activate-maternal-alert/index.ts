@@ -81,6 +81,17 @@ Deno.serve(async (req: Request) => {
       headers: corsHeaders(origin),
     });
   }
+  const normalizedAlert = {
+    ...(alert as Record<string, unknown>),
+    alertLevel: "ROJO",
+    transferDecision: "URGENTE",
+  };
+  if (String(normalizedAlert.destinationHospital ?? "").trim().length < 2) {
+    return new Response(JSON.stringify({ ok: false, message: "Seleccione el hospital de destino." }), {
+      status: 400,
+      headers: corsHeaders(origin),
+    });
+  }
 
   const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
   const connecting = req.headers.get("cf-connecting-ip") ?? "";
@@ -95,7 +106,7 @@ Deno.serve(async (req: Request) => {
 
   const { data, error } = await admin.rpc("sirro_activar_alerta_materna_interna", {
     p_codigo: code,
-    p_datos: alert,
+    p_datos: normalizedAlert,
     p_huella: fingerprint,
   });
 

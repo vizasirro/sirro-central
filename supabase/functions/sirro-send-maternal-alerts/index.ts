@@ -21,10 +21,7 @@ function urgentFrom(configured: string | undefined) {
 const obstetricStatus: Record<string, string> = {
   EMBARAZADA: "Embarazada", TRABAJO_DE_PARTO: "En trabajo de parto", PUERPERA: "Puérpera",
 };
-const transferStatus: Record<string, string> = {
-  URGENTE: "Traslado urgente", PROBABLE: "Traslado probable",
-  NO: "No se plantea traslado", POR_DETERMINAR: "Por determinar",
-};
+const transferStatus: Record<string, string> = { URGENTE: "Traslado urgente" };
 
 function row(label: string, value: unknown) {
   const text = String(value ?? "").trim();
@@ -60,8 +57,8 @@ function renderAlert(subject: string, reference: string, data: Record<string, un
     row("Hospital de destino", data.destinationHospital) + row("Ambulancia", data.ambulanceStatus) +
     row("Motorista", data.driverStatus) + row("Hora de atención inicial", data.initialCareTime) +
     row("Hora prevista/salida", data.departureTime) + row("Medidas realizadas", data.measures);
-  const activatorRows = row("Personal que activa", activator.name) + row("Cargo", activator.job) +
-    row("Teléfono", activator.phone) + row("Correo", activator.email);
+  const activatorRows = row("Nombre", activator.name) + row("Cargo", activator.job) +
+    row("Número de celular", activator.phone) + row("Correo", activator.email);
 
   return `<div style="font-family:Arial,sans-serif;color:#17312b;max-width:720px;margin:auto">
     <div style="display:none;max-height:0;overflow:hidden;color:transparent">🚨🚨 ALERTA MATERNA URGENTE · Atención inmediata · Abra SIRRO Central</div>
@@ -74,7 +71,12 @@ function renderAlert(subject: string, reference: string, data: Record<string, un
       ${section("Origen", originRows)}${section("Paciente", patientRows)}
       <h3 style="margin:22px 0 6px;color:#8f1d14">Causas observadas</h3>${causesHtml}
       ${data.otherEmergency ? `<p><strong>Descripción adicional:</strong> ${escapeHtml(data.otherEmergency)}</p>` : ""}
-      ${section("Condición observada", clinicalRows)}${section("Traslado y acciones", transferRows)}${section("Activación", activatorRows)}
+      ${section("Condición observada", clinicalRows)}${section("Traslado urgente y acciones", transferRows)}
+      <div style="margin-top:22px;background:#fff0f0;border:2px solid #b42318;border-radius:9px;padding:14px">
+        <h3 style="margin:0 0 6px;color:#8f1d14">Contacto que activó la alerta</h3>
+        <p style="margin:0 0 8px;font-weight:700">Utilice estos datos para solicitar más información y realizar coordinaciones.</p>
+        <table style="border-collapse:collapse;width:100%">${activatorRows}</table>
+      </div>
       <p style="margin:26px 0;text-align:center"><a href="${appUrl}" style="display:inline-block;background:#b42318;color:#fff;padding:15px 24px;border:3px solid #7a170f;border-radius:9px;text-decoration:none;font-size:18px;font-weight:900">🚨 ABRIR SIRRO CENTRAL</a></p>
       <p style="text-align:center;font-size:13px">Enlace directo: <a href="${appUrl}" style="color:#8f1d14;font-weight:700">${appUrl}</a></p>
       <p style="color:#607a74;font-size:12px">Información confidencial para destinatarios autorizados. No reenvíe fuera del equipo responsable.</p>

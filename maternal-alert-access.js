@@ -21,7 +21,8 @@
     byId('maternalPatientIdentity')?.removeAttribute('disabled');
     byId('maternalOtherEmergencyWrap')?.classList.add('hidden');
     byId('maternalOtherEmergency')?.removeAttribute('required');
-    byId('maternalDestinationHospital')?.removeAttribute('required');
+    byId('maternalOtherHospitalWrap')?.classList.add('hidden');
+    byId('maternalOtherHospital')?.removeAttribute('required');
   }
 
   function openAccess() {
@@ -74,10 +75,14 @@
     }
   }
 
-  function updateTransfer() {
-    const needsDestination = ['URGENTE', 'PROBABLE'].includes(value('maternalTransferDecision'));
-    const destination = byId('maternalDestinationHospital');
-    if (destination) destination.required = needsDestination;
+  function updateHospital() {
+    const isOther = value('maternalDestinationHospital') === 'OTRO';
+    byId('maternalOtherHospitalWrap')?.classList.toggle('hidden', !isOther);
+    const other = byId('maternalOtherHospital');
+    if (other) {
+      other.required = isOther;
+      if (!isOther) other.value = '';
+    }
   }
 
   function alertPayload() {
@@ -90,7 +95,7 @@
       familyPhone: value('maternalFamilyPhone'),
       causes: selectedCauses(),
       otherEmergency: value('maternalOtherEmergency'),
-      alertLevel: value('maternalAlertLevel'),
+      alertLevel: value('maternalAlertLevelValue'),
       consciousness: value('maternalConsciousness'),
       systolicPressure: value('maternalSystolicPressure'),
       diastolicPressure: value('maternalDiastolicPressure'),
@@ -98,8 +103,10 @@
       temperature: value('maternalTemperature'),
       oxygenSaturation: value('maternalOxygenSaturation'),
       bleeding: value('maternalBleeding'),
-      transferDecision: value('maternalTransferDecision'),
-      destinationHospital: value('maternalDestinationHospital'),
+      transferDecision: value('maternalTransferDecisionValue'),
+      destinationHospital: value('maternalDestinationHospital') === 'OTRO'
+        ? value('maternalOtherHospital')
+        : value('maternalDestinationHospital'),
       ambulanceStatus: value('maternalAmbulanceStatus'),
       driverStatus: value('maternalDriverStatus'),
       initialCareTime: value('maternalInitialCareTime'),
@@ -184,7 +191,7 @@
     form()?.addEventListener('submit', activateAlert);
     byId('maternalIdentityPending')?.addEventListener('change', updateIdentity);
     byId('maternalOtherCauseCheck')?.addEventListener('change', updateOtherCause);
-    byId('maternalTransferDecision')?.addEventListener('change', updateTransfer);
+    byId('maternalDestinationHospital')?.addEventListener('change', updateHospital);
     document.querySelectorAll('.maternal-alert-cause').forEach(input => input.addEventListener('change', () => showMessage('')));
     ['maternalPatientIdentity', 'maternalFamilyPhone', 'maternalAlertCode'].forEach((id, index) => onlyDigits(id, index === 0 ? 13 : index === 1 ? 8 : 4));
     codeInput()?.addEventListener('keydown', event => {
@@ -195,7 +202,7 @@
     });
     updateIdentity();
     updateOtherCause();
-    updateTransfer();
+    updateHospital();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
