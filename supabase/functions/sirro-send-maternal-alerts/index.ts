@@ -48,7 +48,7 @@ function section(title: string, rows: string) {
   return `<h3 style="margin:22px 0 6px;color:#8f1d14">${escapeHtml(title)}</h3><table style="border-collapse:collapse;width:100%">${rows}</table>`;
 }
 
-function renderAlert(subject: string, reference: string, data: Record<string, unknown>) {
+function renderAlert(subject: string, reference: string, data: Record<string, unknown>, isTest: boolean) {
   const origin = (data.origin ?? {}) as Record<string, unknown>;
   const activator = (data.activatedBy ?? {}) as Record<string, unknown>;
   const causes = Array.isArray(data.causes) ? data.causes.map(String) : [];
@@ -74,14 +74,21 @@ function renderAlert(subject: string, reference: string, data: Record<string, un
   const activatorRows = row("Nombre", activator.name) + row("Cargo", activator.job) +
     row("Número de celular", activator.phone) + row("Correo", activator.email);
 
+  const preheader = isTest
+    ? "PRUEBA / SIMULACIÓN de Alerta Materna · No requiere acción operativa"
+    : "ALERTA MATERNA URGENTE · Atención inmediata · Abra SIRRO Central";
+  const statusNotice = isTest
+    ? `<p style="background:#fff4ce;border:3px solid #9a6a00;border-radius:8px;padding:14px;font-weight:900;color:#5f4300;font-size:17px">🧪 PRUEBA / SIMULACIÓN CONTROLADA: este correo no corresponde a un caso real y no requiere ninguna acción operativa.</p>`
+    : `<p style="background:#fff0f0;border:2px solid #b42318;border-radius:8px;padding:12px;font-weight:900;color:#8f1d14">⚠️ ALERTA REAL: inicie o continúe la coordinación correspondiente sin esperar este correo.</p>`;
+
   return `<div style="font-family:Arial,sans-serif;color:#17312b;max-width:720px;margin:auto">
-    <div style="display:none;max-height:0;overflow:hidden;color:transparent">🚨🚨 ALERTA MATERNA URGENTE · Atención inmediata · Abra SIRRO Central</div>
+    <div style="display:none;max-height:0;overflow:hidden;color:transparent">${escapeHtml(preheader)}</div>
     <div style="background:#b42318;color:#fff;padding:20px;border-radius:12px 12px 0 0;border:4px solid #7a170f">
-      <p style="margin:0 0 8px;font-size:26px;font-weight:900;letter-spacing:.02em">🚨 ALERTA ROJA VISIBLE 🚨</p>
+      <p style="margin:0 0 8px;font-size:26px;font-weight:900;letter-spacing:.02em">${isTest ? "🧪 PRUEBA · ALERTA ROJA" : "🚨 ALERTA ROJA VISIBLE 🚨"}</p>
       <h2 style="margin:0;font-size:22px">${escapeHtml(subject)}</h2><p style="margin:10px 0 0;font-size:16px"><strong>Referencia:</strong> ${escapeHtml(reference)}</p>
     </div>
     <div style="border:4px solid #b42318;border-top:0;padding:18px 20px;border-radius:0 0 12px 12px">
-      <p style="background:#fff0f0;border:2px solid #b42318;border-radius:8px;padding:12px;font-weight:900;color:#8f1d14">⚠️ ALERTA REAL: inicie o continúe la coordinación correspondiente sin esperar este correo.</p>
+      ${statusNotice}
       ${section("Origen", originRows)}${section("Paciente", patientRows)}
       <h3 style="margin:22px 0 6px;color:#8f1d14">Causas observadas</h3>${causesHtml}
       ${data.otherEmergency ? `<p><strong>Descripción adicional:</strong> ${escapeHtml(data.otherEmergency)}</p>` : ""}
@@ -128,7 +135,6 @@ Deno.serve(async (req: Request) => {
   const eventCache = new Map<string, Record<string, unknown>>();
   for (const job of jobs ?? []) {
     const queuedSubject = String(job.asunto ?? "Alerta Materna").replace(/[\r\n]+/g, " ").slice(0, 160);
-    const isTest = queuedSubject.includes("[PRUEBA]");
     let alertData: Record<string, unknown> = {};
     if (job.evento_id) {
       if (eventCache.has(job.evento_id)) alertData = eventCache.get(job.evento_id)!;
@@ -137,6 +143,7 @@ Deno.serve(async (req: Request) => {
         if (Object.keys(alertData).length > 0) eventCache.set(job.evento_id, alertData);
       }
     }
+    const isTest = alertData.testMode === true || queuedSubject.includes("[PRUEBA]");
     if (!isTest && (!job.evento_id || Object.keys(alertData).length === 0)) {
       await admin.rpc("sirro_resultado_alerta_materna_email", {
         p_id: job.id,
@@ -147,13 +154,11 @@ Deno.serve(async (req: Request) => {
     }
     const level = String(alertData.alertLevel ?? "ROJO").toUpperCase();
     const subject = isTest
-      ? queuedSubject
+      ? `[PRUEBA] 🔴 ALERTA ROJA MATERNA · ${job.codigo_referencia}`
       : level === "ROJO"
       ? `🔴🚨 ALERTA ROJA MATERNA · ${job.codigo_referencia}`
       : `🚨 ALERTA MATERNA NIVEL ${level} · ${job.codigo_referencia}`;
-    const html = isTest
-      ? `<div style="font-family:Arial,sans-serif;color:#17312b"><h2>${escapeHtml(subject)}</h2><p><strong>Código de referencia:</strong> ${escapeHtml(job.codigo_referencia)}</p><p>SIMULACIÓN CONTROLADA: este mensaje comprueba la entrega del correo de Alerta Materna. No corresponde a un caso real y no requiere ninguna acción.</p></div>`
-      : renderAlert(subject, String(job.codigo_referencia ?? ""), alertData);
+    const html = renderAlert(subject, String(job.codigo_referencia ?? ""), alertData, isTest);
     try {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -163,12 +168,14 @@ Deno.serve(async (req: Request) => {
           to: [job.destinatario],
           subject,
           html,
-          headers: {
-            "X-Priority": "1",
-            "Priority": "urgent",
-            "Importance": "high",
-            "X-Entity-Ref-ID": `sirro-maternal-${job.id}`,
-          },
+          headers: isTest
+            ? { "X-Entity-Ref-ID": `sirro-maternal-${job.id}` }
+            : {
+              "X-Priority": "1",
+              "Priority": "urgent",
+              "Importance": "high",
+              "X-Entity-Ref-ID": `sirro-maternal-${job.id}`,
+            },
         }),
       });
       if (!response.ok) throw new Error(`Proveedor de correo: ${response.status} - ${(await response.text()).slice(0, 200)}`);
