@@ -137,7 +137,7 @@
     if (submitting) return;
 
     const confirmed = window.confirm(
-      '¿Confirma que la información es correcta y desea ACTIVAR una Alerta Materna real? El correo se enviará inmediatamente a los tres destinatarios autorizados.'
+      '¿Confirma que la información es correcta y desea ENVIAR esta Alerta Materna real? El correo se enviará inmediatamente a los tres destinatarios autorizados.'
     );
     if (!confirmed) return;
 
@@ -145,7 +145,7 @@
     const button = byId('maternalAlertContinueBtn');
     if (button) {
       button.disabled = true;
-      button.textContent = 'Activando y enviando…';
+        button.textContent = 'Enviando alerta…';
     }
     showMessage('Validando autorización, registrando la alerta y enviando los correos…');
 
@@ -180,7 +180,7 @@
       submitting = false;
       if (button) {
         button.disabled = false;
-        button.textContent = 'Activar alerta materna';
+        button.textContent = 'ENVIAR ALERTA MATERNA';
       }
     }
   }

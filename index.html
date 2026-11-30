@@ -68,6 +68,7 @@ button:disabled{opacity:.55;cursor:not-allowed}.ghost{background:#e9f1ef;color:#
 
 <section id="maternalAlertAccessView" class="card narrow login-card maternal-alert-access hidden" aria-labelledby="maternalAlertAccessTitle">
   <h2 id="maternalAlertAccessTitle">Alerta Materna Olancho</h2>
+  <p class="hint"><strong>Complete el formulario y, al final, presione ENVIAR ALERTA MATERNA.</strong></p>
   <p class="maternal-alert-warning"><strong>Si existe peligro inmediato, inicie sin demora la atención y la coordinación del traslado.</strong> Completar este formulario no sustituye la atención médica.</p>
   <form id="maternalAlertForm">
     <h3>Paciente</h3>
@@ -128,7 +129,7 @@ button:disabled{opacity:.55;cursor:not-allowed}.ghost{background:#e9f1ef;color:#
     <input id="maternalAlertCode" class="maternal-alert-code" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="one-time-code" aria-describedby="maternalAlertCodeHint maternalAlertAccessMsg" required>
     <p id="maternalAlertCodeHint" class="hint">Uso exclusivo de personal autorizado.</p>
     <div class="maternal-alert-actions">
-      <button id="maternalAlertContinueBtn" type="submit" class="maternal-alert-continue">Activar alerta materna</button>
+      <button id="maternalAlertContinueBtn" type="submit" class="maternal-alert-continue">ENVIAR ALERTA MATERNA</button>
       <button id="backFromMaternalAlertBtn" type="button" class="ghost">Volver al ingreso</button>
     </div>
     <div id="maternalAlertAccessMsg" aria-live="polite"></div>
