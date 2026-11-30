@@ -6,6 +6,7 @@
   const loginView = () => byId('loginView');
   const accessView = () => byId('maternalAlertAccessView');
   const form = () => byId('maternalAlertForm');
+  const codeGate = () => byId('maternalAlertCodeGate');
   const codeInput = () => byId('maternalAlertCode');
   const message = () => byId('maternalAlertAccessMsg');
 
@@ -18,6 +19,9 @@
 
   function resetForm() {
     form()?.reset();
+    if (codeInput()) codeInput().value = '';
+    codeGate()?.classList.remove('hidden');
+    form()?.classList.add('hidden');
     byId('maternalPatientIdentity')?.removeAttribute('disabled');
     byId('maternalOtherEmergencyWrap')?.classList.add('hidden');
     byId('maternalOtherEmergency')?.removeAttribute('required');
@@ -31,7 +35,30 @@
     resetForm();
     showMessage('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.setTimeout(() => codeInput()?.focus(), 0);
+  }
+
+  function continueToForm() {
+    const code = value('maternalAlertCode').replace(/\D/g, '').slice(0, 4);
+    if (codeInput()) codeInput().value = code;
+    if (code.length !== 4) {
+      showMessage('Ingrese los cuatro dígitos de autorización.', 'error');
+      codeInput()?.focus();
+      return;
+    }
+    codeGate()?.classList.add('hidden');
+    form()?.classList.remove('hidden');
+    showMessage('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     window.setTimeout(() => byId('maternalPatientName')?.focus(), 0);
+  }
+
+  function returnToCode() {
+    codeGate()?.classList.remove('hidden');
+    form()?.classList.add('hidden');
+    if (codeInput()) codeInput().value = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.setTimeout(() => codeInput()?.focus(), 0);
   }
 
   function backToLogin() {
@@ -145,7 +172,7 @@
     const button = byId('maternalAlertContinueBtn');
     if (button) {
       button.disabled = true;
-        button.textContent = 'Enviando alerta…';
+      button.textContent = 'Enviando alerta…';
     }
     showMessage('Validando autorización, registrando la alerta y enviando los correos…');
 
@@ -174,7 +201,9 @@
       );
       message()?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (error) {
-      showMessage(error instanceof Error ? error.message : 'No se pudo activar la alerta. Intente nuevamente.', 'error');
+      const errorText = error instanceof Error ? error.message : 'No se pudo activar la alerta. Intente nuevamente.';
+      if (/c[oó]digo/i.test(errorText)) returnToCode();
+      showMessage(errorText, 'error');
       message()?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } finally {
       submitting = false;
@@ -187,7 +216,9 @@
 
   function install() {
     byId('openMaternalAlertBtn')?.addEventListener('click', openAccess);
+    byId('maternalAlertCodeContinueBtn')?.addEventListener('click', continueToForm);
     byId('backFromMaternalAlertBtn')?.addEventListener('click', backToLogin);
+    byId('cancelMaternalAlertBtn')?.addEventListener('click', backToLogin);
     form()?.addEventListener('submit', activateAlert);
     byId('maternalIdentityPending')?.addEventListener('change', updateIdentity);
     byId('maternalOtherCauseCheck')?.addEventListener('change', updateOtherCause);
@@ -195,6 +226,11 @@
     document.querySelectorAll('.maternal-alert-cause').forEach(input => input.addEventListener('change', () => showMessage('')));
     ['maternalPatientIdentity', 'maternalFamilyPhone', 'maternalAlertCode'].forEach((id, index) => onlyDigits(id, index === 0 ? 13 : index === 1 ? 8 : 4));
     codeInput()?.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        continueToForm();
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         backToLogin();
