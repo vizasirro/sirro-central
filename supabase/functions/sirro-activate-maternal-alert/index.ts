@@ -85,6 +85,7 @@ Deno.serve(async (req: Request) => {
     ...(alert as Record<string, unknown>),
     alertLevel: "ROJO",
     transferDecision: "URGENTE",
+    testMode: true,
   };
   if (String(normalizedAlert.destinationHospital ?? "").trim().length < 2) {
     return new Response(JSON.stringify({ ok: false, message: "Seleccione el hospital de destino." }), {
