@@ -81,7 +81,8 @@ button:disabled{opacity:.55;cursor:not-allowed}.ghost{background:#e9f1ef;color:#
     </div>
   </div>
   <form id="maternalAlertForm" class="hidden">
-    <p class="hint"><strong>Complete el formulario y, al final, presione ENVIAR ALERTA MATERNA.</strong></p>
+    <div class="notice" style="background:#fff4ce;border:2px solid #9a6a00;color:#5f4300"><strong>PRUEBA / SIMULACIÓN:</strong> los correos se identificarán como prueba y no requerirán acción operativa.</div>
+    <p class="hint"><strong>Complete el formulario y, al final, presione ENVIAR ALERTA DE PRUEBA.</strong></p>
     <h3>Paciente</h3>
     <div class="maternal-alert-grid">
       <label>Nombre completo<input id="maternalPatientName" maxlength="150" autocomplete="name" required></label>
@@ -136,7 +137,7 @@ button:disabled{opacity:.55;cursor:not-allowed}.ghost{background:#e9f1ef;color:#
 
     <p class="notice">El código ingresado identifica al personal que activa la alerta. El correo incluirá automáticamente su <strong>nombre, cargo y número de celular</strong> para ampliar información y realizar coordinaciones, además de su establecimiento, municipio y ECOR.</p>
     <div class="maternal-alert-actions">
-      <button id="maternalAlertContinueBtn" type="submit" class="maternal-alert-continue">ENVIAR ALERTA MATERNA</button>
+      <button id="maternalAlertContinueBtn" type="submit" class="maternal-alert-continue">ENVIAR ALERTA DE PRUEBA</button>
       <button id="cancelMaternalAlertBtn" type="button" class="ghost">Cancelar y volver al ingreso</button>
     </div>
   </form>
