@@ -18,6 +18,20 @@ function urgentFrom(configured: string | undefined) {
   return `🔴🚨 Alerta Materna Olancho <${address}>`;
 }
 
+const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+async function loadAlertData(admin: ReturnType<typeof createClient>, eventId: string) {
+  const retryDelays = [0, 150, 400, 800];
+  for (const delay of retryDelays) {
+    if (delay) await wait(delay);
+    const result = await admin.from("eventos_alerta_materna").select("datos_alerta").eq("id", eventId).maybeSingle();
+    if (result.error) console.error("maternal alert data lookup", result.error.message);
+    const alertData = (result.data?.datos_alerta ?? {}) as Record<string, unknown>;
+    if (Object.keys(alertData).length > 0) return alertData;
+  }
+  return {} as Record<string, unknown>;
+}
+
 const obstetricStatus: Record<string, string> = {
   EMBARAZADA: "Embarazada", TRABAJO_DE_PARTO: "En trabajo de parto", PUERPERA: "Puérpera",
 };
@@ -119,10 +133,17 @@ Deno.serve(async (req: Request) => {
     if (job.evento_id) {
       if (eventCache.has(job.evento_id)) alertData = eventCache.get(job.evento_id)!;
       else {
-        const result = await admin.from("eventos_alerta_materna").select("datos_alerta").eq("id", job.evento_id).maybeSingle();
-        alertData = (result.data?.datos_alerta ?? {}) as Record<string, unknown>;
-        eventCache.set(job.evento_id, alertData);
+        alertData = await loadAlertData(admin, job.evento_id);
+        if (Object.keys(alertData).length > 0) eventCache.set(job.evento_id, alertData);
       }
+    }
+    if (!isTest && (!job.evento_id || Object.keys(alertData).length === 0)) {
+      await admin.rpc("sirro_resultado_alerta_materna_email", {
+        p_id: job.id,
+        p_enviado: false,
+        p_error: "Datos completos de la alerta aún no disponibles; se reintentará.",
+      });
+      continue;
     }
     const level = String(alertData.alertLevel ?? "ROJO").toUpperCase();
     const subject = isTest
